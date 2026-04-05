@@ -1,27 +1,33 @@
 package main
 
 import (
-	"Kafka-task/internal/infrastructure/kafka/producer"
-	"Kafka-task/internal/infrastructure/logger"
-	"go.uber.org/zap"
-	"math/rand"
-	"time"
+	"Kafka-task/internal/app/producer"
+	"log"
+	"os"
+	"os/signal"
+	"syscall"
 )
 
 func main() {
-	// Инициализируем генератор случайных чисел один раз при старте
-	rand.Seed(time.Now().UnixNano())
-
-	logger := logger.NewLogger("producer", 10, 30)
-	defer logger.Sync()
-
-	prod, err := producer.NewKafkaProducer([]string{"localhost:9092"}, "test-topic", logger)
+	// Создаём приложение (читает .env внутри)
+	app, err := producer.NewApp()
 	if err != nil {
-		logger.Fatal("failed to create producer", zap.Error(err))
+		log.Fatalf("failed to create producer app: %v", err)
 	}
-	defer prod.Close()
+	defer app.Close()
 
-	if err := prod.SendRandomBatсh(); err != nil {
-		logger.Error("failed to send batch", zap.Error(err))
-	}
+	// Канал для сигналов
+	sigChan := make(chan os.Signal, 1)
+	signal.Notify(sigChan, syscall.SIGINT, syscall.SIGTERM)
+
+	// Запускаем (отправляет батч)
+	go func() {
+		if err := app.Run(); err != nil {
+			app.LogError("producer run failed", err)
+		}
+	}()
+
+	// Ждём сигнала остановки
+	<-sigChan
+	app.LogInfo("shutting down producer")
 }

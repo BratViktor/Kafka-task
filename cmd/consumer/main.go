@@ -1,64 +1,31 @@
 package main
 
 import (
-	"Kafka-task/internal/infrastructure/kafka/consumer"
-	"context"
+	"Kafka-task/internal/app/consumer"
 	"log"
 	"os"
 	"os/signal"
 	"syscall"
-
-	"github.com/IBM/sarama"
-	"go.uber.org/zap"
 )
 
 func main() {
-	// 🔹 logger
-	logger, _ := zap.NewProduction()
-	defer logger.Sync()
-
-	// 🔹 Kafka config
-	config := sarama.NewConfig()
-	config.Version = sarama.V1_0_0_0
-
-	// важно для consumer group
-	config.Consumer.Offsets.Initial = sarama.OffsetOldest
-
-	// 🔹 broker
-	brokers := []string{"localhost:9092"}
-
-	// 🔹 group
-	groupID := "test-group"
-
-	// 🔹 создаём consumer group
-	group, err := sarama.NewConsumerGroup(brokers, groupID, config)
+	app, err := consumer.NewApp()
 	if err != nil {
-		log.Fatalf("error creating consumer group: %v", err)
+		log.Fatalf("failed to create consumer app: %v", err)
 	}
-	defer group.Close()
+	defer app.Close()
 
-	// 🔹 handler
-	handler := consumer.NewConsumerGroupHandler(logger)
-
-	// 🔹 context + graceful shutdown
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-
-	// ловим CTRL+C
-	sig := make(chan os.Signal, 1)
-	signal.Notify(sig, syscall.SIGINT, syscall.SIGTERM)
-
+	// Запускаем consumer в горутине (блокирующий цикл)
 	go func() {
-		for {
-			err := group.Consume(ctx, []string{"test-topic"}, handler)
-			if err != nil {
-				logger.Error("error from consumer", zap.Error(err))
-			}
+		if err := app.Run(); err != nil {
+			app.LogError("consumer run error", err)
 		}
 	}()
 
-	// ждём сигнал завершения
-	<-sig
-	logger.Info("shutting down consumer")
-	cancel()
+	// Ожидание сигнала
+	sigChan := make(chan os.Signal, 1)
+	signal.Notify(sigChan, syscall.SIGINT, syscall.SIGTERM)
+	<-sigChan
+
+	app.Shutdown()
 }
