@@ -1,0 +1,16 @@
+kafka:
+  brokers:
+    - "localhost:9092"
+  topic: "messages-topic"
+  version: "2.6.0"
+  producer:
+    batch_size: 150
+    required_acks: -1
+    compression: "snappy"
+    max_retries: 3
+    delay_between_messages_ms: 10
+  consumer:
+    group_id: "message-consumer-group"
+    initial_offset: "oldest"
+    session_timeout_seconds: 10
+    max_processing_time_seconds: 5
