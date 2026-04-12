@@ -1,0 +1,17 @@
+logs/
+# Binaries
+/producer
+/consumer
+*.exe
+*.test
+
+# Config secrets (если вдруг будет .env)
+.env
+configs/local.yaml
+
+# Logs
+*.log
+
+# IDE
+.idea/
+.vscode/
